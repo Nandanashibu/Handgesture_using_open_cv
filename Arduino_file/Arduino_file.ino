@@ -33,7 +33,9 @@ void setup() {
   servoPinky.write(0);
 }
 
-void receiveData() {
+// Returns true when a complete packet like "$21022" has been received
+bool receiveData() {
+  bool gotPacket = false;
   while (Serial.available()) {
     char c = Serial.read();  // Read the incoming character
 
@@ -57,13 +59,19 @@ void receiveData() {
         receivedString = "";
         counter = 0;
         counterStart = false;
+        gotPacket = true;
       }
     }
   }
+  return gotPacket;
 }
 
 void loop() {
-  receiveData();  // Receive data from the serial port
+  // Only act (and print) when a new packet arrives, so the serial
+  // port isn't flooded every loop
+  if (!receiveData()) {
+    return;
+  }
 
   // Print the received values for debugging
   Serial.print("Values: ");

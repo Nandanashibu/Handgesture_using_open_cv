@@ -1,9 +1,16 @@
+import argparse
+
 import cv2
 from cvzone.HandTrackingModule import HandDetector
 from cvzone.SerialModule import SerialObject
 
+parser = argparse.ArgumentParser(description="Track a hand and send open/closed finger states to the Arduino.")
+parser.add_argument("--port", default="COM3", help="Arduino serial port, e.g. COM3 on Windows or /dev/ttyUSB0 on Linux")
+parser.add_argument("--camera", type=int, default=0, help="Webcam index")
+args = parser.parse_args()
+
 # Initialize the webcam
-cap = cv2.VideoCapture(0)
+cap = cv2.VideoCapture(args.camera)
 
 # Set webcam resolution to reduce processing load
 cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)  # Set width to 640 pixels
@@ -19,7 +26,7 @@ detector = HandDetector(maxHands=1, detectionCon=0.7)
 
 # Initialize the SerialObject for communication with Arduino
 try:
-    mySerial = SerialObject("COM3", 9600, 1, timeout=1)  # Add a timeout of 1 second
+    mySerial = SerialObject(args.port, 9600, 1)
 except Exception as e:
     print(f"Error initializing serial communication: {e}")
     mySerial = None  # Set mySerial to None if initialization fails
@@ -50,7 +57,9 @@ try:
             # Send finger states to the Arduino (if serial communication is initialized)
             if mySerial is not None:
                 try:
-                    mySerial.sendData(fingers)
+                    # The Arduino sketch uses 0 = down, 1 = half, 2 = fully up,
+                    # so send an open finger as 2 to move its servo all the way
+                    mySerial.sendData([2 if f else 0 for f in fingers])
                 except Exception as e:
                     print(f"Error sending data to Arduino: {e}")
 

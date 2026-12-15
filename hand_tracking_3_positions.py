@@ -1,15 +1,22 @@
-import cv2
-from cvzone.HandTrackingModule import HandDetector
-import serial
-import time
+import argparse
 import math
+import time
+
+import cv2
+import serial
+from cvzone.HandTrackingModule import HandDetector
+
+parser = argparse.ArgumentParser(description="Track a hand and send 3-position finger states to the Arduino.")
+parser.add_argument("--port", default="COM8", help="Arduino serial port, e.g. COM8 on Windows or /dev/ttyUSB0 on Linux")
+parser.add_argument("--camera", type=int, default=0, help="Webcam index")
+args = parser.parse_args()
 
 # Function to calculate the Euclidean distance between two points
 def calculate_distance(a, b):
     return math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2)
 
 # Initialize the webcam
-cap = cv2.VideoCapture(0)
+cap = cv2.VideoCapture(args.camera)
 
 # Set webcam resolution to reduce processing load
 cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)  # Set width to 640 pixels
@@ -25,7 +32,7 @@ detector = HandDetector(maxHands=1, detectionCon=0.8)  # Correct initialization
 
 # Initialize the serial connection to Arduino
 try:
-    arduino = serial.Serial('COM8', 9600, timeout=1)  # Use COM8 for Arduino
+    arduino = serial.Serial(args.port, 9600, timeout=1)
     time.sleep(2)  # Wait for the connection to establish
     print("Connected to Arduino.")
 except Exception as e:
@@ -90,8 +97,9 @@ try:
             # Send the finger states to the Arduino (if serial communication is initialized)
             if arduino is not None:
                 try:
-                    # Convert the list to a string and send it to the Arduino
-                    data = ",".join(map(str, finger_states)) + "\n"  # Add newline character
+                    # The Arduino sketch expects '$' followed by one digit per finger,
+                    # e.g. "$21022" (thumb, index, middle, ring, pinky)
+                    data = "$" + "".join(map(str, finger_states))
                     print("Sending:", data.strip())  # Print the data being sent
                     arduino.write(data.encode())  # Encode the string and send it
                 except Exception as e:

@@ -1,0 +1,4 @@
+cvzone==2.0.0
+mediapipe
+opencv-python
+pyserial
